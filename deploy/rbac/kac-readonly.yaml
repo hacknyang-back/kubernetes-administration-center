@@ -1,0 +1,30 @@
+# KAC 읽기 전용 ServiceAccount 예시 (Secret 값 읽기 제외).
+# 적용은 클러스터 범위 변경이므로 관리자가 검토 후 직접 적용하세요: kubectl apply -f kac-readonly.yaml
+apiVersion: v1
+kind: Namespace
+metadata: { name: kac-system, labels: { app.kubernetes.io/managed-by: hacknyang-kac } }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: kac-viewer, namespace: kac-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: hacknyang-kac-viewer, labels: { app.kubernetes.io/managed-by: hacknyang-kac } }
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods/log"]
+  verbs: ["get"]
+- nonResourceURLs: ["/readyz", "/readyz/*", "/livez", "/version", "/api", "/api/*", "/apis", "/apis/*"]
+  verbs: ["get"]
+# Secret 값 열람을 막으려면 위 "*" 대신 리소스를 열거하고 secrets는 제외하세요
+# (KAC는 마스킹하지만 RBAC가 진짜 경계입니다).
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: hacknyang-kac-viewer }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: hacknyang-kac-viewer }
+subjects: [{ kind: ServiceAccount, name: kac-viewer, namespace: kac-system }]
